@@ -1,0 +1,48 @@
+{
+ "library": "Ro-MIDI song library",
+ "repo": "M7xt719/RoMidi-Library",
+ "count": 2,
+ "totalNotes": 825374,
+ "songs": [
+  {
+   "id": "d66a2f8486",
+   "name": "Ode to Joy",
+   "credit": "Beethoven (public domain), arranged for Ro-MIDI",
+   "file": "midis/Ode to Joy.mid",
+   "url": "https://raw.githubusercontent.com/M7xt719/RoMidi-Library/main/midis/Ode%20to%20Joy.mid",
+   "bytes": 1067,
+   "midiBytes": 1067,
+   "archive": false,
+   "parts": 1,
+   "added": "2026-12-08",
+   "sha1": "d66a2f84863f245e1c113533edd44c838fe88160",
+   "v": 1,
+   "notes": 110,
+   "seconds": 38.28,
+   "peakNps": 6,
+   "avgNps": 3,
+   "tracks": 3,
+   "format": 1
+  },
+  {
+   "id": "11620706ba",
+   "name": "Ro-MIDI Stress Test",
+   "credit": "Ro-MIDI (generated test song)",
+   "file": "midis/Ro-MIDI Stress Test.zip",
+   "url": "https://raw.githubusercontent.com/M7xt719/RoMidi-Library/main/midis/Ro-MIDI%20Stress%20Test.zip",
+   "bytes": 430701,
+   "midiBytes": 6604669,
+   "archive": true,
+   "parts": 1,
+   "added": "2026-12-08",
+   "sha1": "11620706babe1705afe6666054470fe1b66815c9",
+   "v": 1,
+   "notes": 825264,
+   "seconds": 64.0,
+   "peakNps": 24165,
+   "avgNps": 12895,
+   "tracks": 50,
+   "format": 1
+  }
+ ]
+}
