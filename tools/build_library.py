@@ -436,7 +436,8 @@ def main():
     }
     if problems:
         lib["problems"] = problems
-    new_text = json.dumps(lib, indent=1, ensure_ascii=False) + "\n"
+    # compact: the game downloads this in one web request, which Roblox caps at about 1 MB
+    new_text = json.dumps(lib, ensure_ascii=False, separators=(",", ":")) + "\n"
     old_text = open(OUT, encoding="utf-8").read() if os.path.exists(OUT) else ""
     if new_text != old_text:
         with open(OUT, "w", encoding="utf-8") as f:
