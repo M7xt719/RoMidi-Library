@@ -1,0 +1,6 @@
+# Credits shown in the Ro-MIDI library.
+# One line per song:   file name = who made it
+# (the file name must match the one in the midis folder exactly, including .mid / .zip)
+
+Ode to Joy.mid = Beethoven (public domain), arranged for Ro-MIDI
+Ro-MIDI Stress Test.zip = Ro-MIDI (generated test song)

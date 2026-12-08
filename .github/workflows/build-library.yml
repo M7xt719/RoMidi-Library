@@ -1,0 +1,52 @@
+# Rebuilds library.json (the song list Ro-MIDI reads) every time a song is
+# added, changed or deleted in midis/, or credits.txt changes.
+name: Update song list
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "midis/**"
+      - "credits.txt"
+      - "tools/**"
+      - ".github/workflows/build-library.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: song-list
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libarchive-tools
+          python3 -m pip install --quiet numpy numba
+
+      - name: Read the songs
+        run: python3 tools/build_library.py
+
+      - name: Save the song list
+        run: |
+          if git diff --quiet -- library.json; then
+            echo "Song list already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add library.json
+          git commit -m "Update song list"
+          for attempt in 1 2 3; do
+            git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
