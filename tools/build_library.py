@@ -44,7 +44,9 @@ RAW_BASE = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/"
 
 MIDI_EXT = (".mid", ".midi", ".kar", ".rmi")
 ARCHIVE_EXT = (".zip", ".rar", ".7z")
-BUILDER_VERSION = 1      # bump to make every song be read again
+BUILDER_VERSION = 2      # bump to make every song be read again (2: adds the notes graph)
+GRAPH_BARS = 40          # bars in each song's notes graph
+GRAPH_CHARS = "0123456789abcdefghijklmnopqrstuvwxyz"   # one character per bar, 0 = no notes
 
 
 # ───────────────────────────── MIDI reading (fast) ─────────────────────────────
@@ -191,6 +193,29 @@ def _pass2(data, starts, ends, seg_tick, seg_sec, seg_rate, bins_per_sec, nbins)
     return hist
 
 
+def notes_graph(hist, seconds, bps):
+    """The song squeezed into GRAPH_BARS bars of how busy it is, as a short string.
+    Each bar is the notes per second in that slice of the song, scaled so the busiest bar is the
+    top character. A square-root scale keeps quiet parts visible next to huge black-MIDI walls."""
+    used = max(1, min(hist.shape[0], int(np.ceil(seconds * bps)) + 1))
+    edges = np.linspace(0, used, GRAPH_BARS + 1).astype(np.int64)
+    c = np.concatenate(([0], np.cumsum(hist[:used])))
+    sums = c[edges[1:]] - c[edges[:-1]]
+    widths = np.maximum(1, edges[1:] - edges[:-1])
+    rate = sums / widths
+    top = float(rate.max())
+    if top <= 0:
+        return GRAPH_CHARS[0] * GRAPH_BARS
+    out = []
+    hi = len(GRAPH_CHARS) - 1
+    for v in rate:
+        if v <= 0:
+            out.append(GRAPH_CHARS[0])
+        else:
+            out.append(GRAPH_CHARS[max(1, min(hi, int(round((v / top) ** 0.5 * hi))))])
+    return "".join(out)
+
+
 def midi_stats(data):
     """data: numpy uint8 array (or memmap) of a whole .mid file."""
     n = data.shape[0]
@@ -257,6 +282,7 @@ def midi_stats(data):
     seconds = float(seg_sec[p] + (max_tick - seg_tick[p]) * seg_rate[p])
 
     peak = 0
+    graph = ""
     if notes > 0:
         bps = 10                                  # 0.1 s buckets, peak = busiest 1 s window
         nbins = int(seconds * bps) + 12
@@ -268,6 +294,7 @@ def midi_stats(data):
             peak = int(win.max())
         else:
             peak = int(hist.sum())
+        graph = notes_graph(hist, seconds, bps)
     return {
         "notes": int(notes),
         "seconds": round(seconds, 2),
@@ -275,6 +302,7 @@ def midi_stats(data):
         "avgNps": int(round(notes / seconds)) if seconds > 0 else int(notes),
         "tracks": int(starts.shape[0]),
         "format": int(fmt),
+        "graph": graph,
     }
 
 
