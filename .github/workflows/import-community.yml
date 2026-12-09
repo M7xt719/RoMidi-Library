@@ -40,6 +40,37 @@ jobs:
         if: steps.check.outputs.work == 'yes'
         run: python3 tools/import_community.py
 
+      - if: steps.check.outputs.work == 'yes'
+        name: Get the pre-converted songs
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin stream 2>/dev/null; then
+            git worktree add -q -B stream _stream origin/stream
+          else
+            git worktree add -q --orphan -b stream _stream
+          fi
+
+      - if: steps.check.outputs.work == 'yes'
+        name: Pre-convert big songs
+        run: python3 tools/prebuild_streams.py fetch
+
+      - if: steps.check.outputs.work == 'yes'
+        name: Save the pre-converted songs
+        id: stream
+        run: |
+          cd _stream
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -q -m "Update pre-converted songs"
+            git push -q origin HEAD:stream
+          fi
+          echo "sha=$(git rev-parse --verify -q HEAD || true)" >> "$GITHUB_OUTPUT"
+
+      - if: steps.check.outputs.work == 'yes'
+        name: Mark them in the song list
+        run: python3 tools/prebuild_streams.py mark "${{ steps.stream.outputs.sha }}"
+
       - name: Save to the library
         if: steps.check.outputs.work == 'yes'
         run: |

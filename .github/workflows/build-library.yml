@@ -1,5 +1,7 @@
 # Rebuilds library.json (the song list Ro-MIDI reads) every time a song is
-# added, changed or deleted in midis/, or credits.txt changes.
+# added, changed or deleted in midis/, or credits.txt changes. Big songs are also
+# pre-converted into the game's streaming format (kept on the `stream` branch), and
+# once a day it tries again for any that couldn't be converted.
 name: Update song list
 
 on:
@@ -10,6 +12,8 @@ on:
       - "credits.txt"
       - "tools/**"
       - ".github/workflows/build-library.yml"
+  schedule:
+    - cron: "23 5 * * *"
   workflow_dispatch:
 
 permissions:
@@ -34,6 +38,33 @@ jobs:
 
       - name: Read the songs
         run: python3 tools/build_library.py
+
+      - name: Get the pre-converted songs
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin stream 2>/dev/null; then
+            git worktree add -q -B stream _stream origin/stream
+          else
+            git worktree add -q --orphan -b stream _stream
+          fi
+
+      - name: Pre-convert big songs
+        run: python3 tools/prebuild_streams.py fetch
+
+      - name: Save the pre-converted songs
+        id: stream
+        run: |
+          cd _stream
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -q -m "Update pre-converted songs"
+            git push -q origin HEAD:stream
+          fi
+          echo "sha=$(git rev-parse --verify -q HEAD || true)" >> "$GITHUB_OUTPUT"
+
+      - name: Mark them in the song list
+        run: python3 tools/prebuild_streams.py mark "${{ steps.stream.outputs.sha }}"
 
       - name: Save the song list
         run: |
