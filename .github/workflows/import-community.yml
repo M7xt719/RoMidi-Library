@@ -1,0 +1,93 @@
+# Brings approved Community songs from the game into the library.
+# Runs every 20 minutes; it only installs anything when a song is waiting.
+# Needs the ROBLOX_API_KEY and ROBLOX_UNIVERSE_ID secrets - see tools/import_community.py.
+name: Import Community songs
+
+on:
+  schedule:
+    - cron: "7,27,47 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: song-list
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+      ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look for waiting songs
+        id: check
+        run: python3 tools/import_community.py --check
+
+      - name: Install tools
+        if: steps.check.outputs.work == 'yes'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libarchive-tools
+          python3 -m pip install --quiet numpy numba
+
+      - name: Add the songs
+        if: steps.check.outputs.work == 'yes'
+        run: python3 tools/import_community.py
+
+      - if: steps.check.outputs.work == 'yes'
+        name: Get the pre-converted songs
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin stream 2>/dev/null; then
+            git worktree add -q -B stream _stream origin/stream
+          else
+            git worktree add -q --orphan -b stream _stream
+          fi
+
+      - if: steps.check.outputs.work == 'yes'
+        name: Pre-convert big songs
+        run: python3 tools/prebuild_streams.py fetch
+
+      - if: steps.check.outputs.work == 'yes'
+        name: Save the pre-converted songs
+        id: stream
+        run: |
+          cd _stream
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -q -m "Update pre-converted songs"
+            git push -q origin HEAD:stream
+          fi
+          echo "sha=$(git rev-parse --verify -q HEAD || true)" >> "$GITHUB_OUTPUT"
+
+      - if: steps.check.outputs.work == 'yes'
+        name: Mark them in the song list
+        run: python3 tools/prebuild_streams.py mark "${{ steps.stream.outputs.sha }}"
+
+      - name: Save to the library
+        if: steps.check.outputs.work == 'yes'
+        run: |
+          if git diff --quiet -- midis credits.txt library.json && [ -z "$(git ls-files --others --exclude-standard midis)" ]; then
+            echo "No new files (only failures or songs already in the library)."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add midis credits.txt library.json
+          git commit -q -m "Add approved Community songs"
+          for attempt in 1 2 3; do
+            git pull --rebase -q origin main && git push -q origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
+
+      - name: Tell the game
+        if: steps.check.outputs.work == 'yes'
+        run: python3 tools/import_community.py --results

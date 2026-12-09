@@ -1,2 +1,4 @@
 __pycache__/
 *.pyc
+.import_results.json
+_stream/
